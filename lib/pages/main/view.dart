@@ -11,6 +11,7 @@ import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
+import 'package:PiliPlus/utils/bili_colors.dart';
 import 'package:PiliPlus/utils/desktop/tray_controller.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -187,6 +188,7 @@ class _MainAppState extends PopScopeState<MainApp>
       } else {
         bottomNav = Obx(
           () => BottomNavigationBar(
+            selectedItemColor: BiliColors.pinkLight,
             currentIndex: _mainController.selectedIndex.value,
             onTap: _mainController.setIndex,
             iconSize: 16,
@@ -203,6 +205,26 @@ class _MainAppState extends PopScopeState<MainApp>
                 )
                 .toList(),
           ),
+        );
+      }
+
+      if (_mainController.floatingNavBar || _mainController.enableMYBar) {
+        final labelStyle = TextTheme.of(context).labelMedium!;
+        bottomNav = NavigationBarTheme(
+          data: NavigationBarTheme.of(context).copyWith(
+            indicatorColor: Colors.transparent,
+            iconTheme: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? const IconThemeData(size: 24, color: BiliColors.pinkLight)
+                  : null,
+            ),
+            labelTextStyle: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? labelStyle.copyWith(color: BiliColors.pinkLight)
+                  : null,
+            ),
+          ),
+          child: bottomNav,
         );
       }
 

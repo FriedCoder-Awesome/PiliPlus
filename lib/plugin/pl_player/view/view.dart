@@ -1321,6 +1321,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     maxWidth = widget.maxWidth;
     maxHeight = widget.maxHeight;
     final isFullScreen = this.isFullScreen;
+    final lockOnRight = isFullScreen && maxWidth > maxHeight;
     final primary = isFullScreen && colorScheme.isLight
         ? colorScheme.inversePrimary
         : colorScheme.primary;
@@ -1777,43 +1778,36 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         if (isFullScreen || plPlayerController.isDesktopPip) ...[
           // 锁
           if (plPlayerController.showFsLockBtn)
-            ViewSafeArea(
-              right: false,
-              left: !plPlayerController.removeSafeArea,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FractionalTranslation(
-                  translation: const Offset(1, -0.4),
-                  child: Obx(
-                    () => Offstage(
-                      offstage: !plPlayerController.showControls.value,
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: Color(0x45000000),
-                          borderRadius: BorderRadius.all(Radius.circular(8)),
-                        ),
-                        child: Obx(() {
-                          final controlsLock =
-                              plPlayerController.controlsLock.value;
-                          return ComBtn(
-                            tooltip: controlsLock ? '解锁' : '锁定',
-                            icon: controlsLock
-                                ? const Icon(
-                                    FontAwesomeIcons.lock,
-                                    size: 15,
-                                    color: Colors.white,
-                                  )
-                                : const Icon(
-                                    FontAwesomeIcons.lockOpen,
-                                    size: 15,
-                                    color: Colors.white,
-                                  ),
-                            onTap: () =>
-                                plPlayerController.onLockControl(!controlsLock),
-                          );
-                        }),
-                      ),
+            _sideControl(
+              onRight: lockOnRight,
+              child: Obx(
+                () => Offstage(
+                  offstage: !plPlayerController.showControls.value,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: Color(0x45000000),
+                      borderRadius: BorderRadius.all(Radius.circular(8)),
                     ),
+                    child: Obx(() {
+                      final controlsLock =
+                          plPlayerController.controlsLock.value;
+                      return ComBtn(
+                        tooltip: controlsLock ? '解锁' : '锁定',
+                        icon: controlsLock
+                            ? const Icon(
+                                FontAwesomeIcons.lock,
+                                size: 15,
+                                color: Colors.white,
+                              )
+                            : const Icon(
+                                FontAwesomeIcons.lockOpen,
+                                size: 15,
+                                color: Colors.white,
+                              ),
+                        onTap: () =>
+                            plPlayerController.onLockControl(!controlsLock),
+                      );
+                    }),
                   ),
                 ),
               ),
@@ -1821,35 +1815,27 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
           // 截图
           if (plPlayerController.showFsScreenshotBtn)
-            ViewSafeArea(
-              left: false,
-              right: !plPlayerController.removeSafeArea,
+            _sideControl(
+              onRight: !lockOnRight,
               child: Obx(
-                () => Align(
-                  alignment: Alignment.centerRight,
-                  child: FractionalTranslation(
-                    translation: const Offset(-1, -0.4),
-                    child: Offstage(
-                      offstage: !plPlayerController.showControls.value,
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: Color(0x45000000),
-                          borderRadius: BorderRadius.all(Radius.circular(8)),
-                        ),
-                        child: ComBtn(
-                          tooltip: '截图',
-                          icon: const Icon(
-                            Icons.photo_camera,
-                            size: 20,
-                            color: Colors.white,
-                          ),
-                          onLongPress:
-                              (Platform.isAndroid || kDebugMode) && !isLive
-                              ? _screenshotWebp
-                              : null,
-                          onTap: plPlayerController.takeScreenshot,
-                        ),
+                () => Offstage(
+                  offstage: !plPlayerController.showControls.value,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: Color(0x45000000),
+                      borderRadius: BorderRadius.all(Radius.circular(8)),
+                    ),
+                    child: ComBtn(
+                      tooltip: '截图',
+                      icon: const Icon(
+                        Icons.photo_camera,
+                        size: 20,
+                        color: Colors.white,
                       ),
+                      onLongPress: (Platform.isAndroid || kDebugMode) && !isLive
+                          ? _screenshotWebp
+                          : null,
+                      onTap: plPlayerController.takeScreenshot,
                     ),
                   ),
                 ),
@@ -2040,6 +2026,21 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
               },
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sideControl({required bool onRight, required Widget child}) {
+    final useSafeArea = !plPlayerController.removeSafeArea;
+    return ViewSafeArea(
+      left: !onRight && useSafeArea,
+      right: onRight && useSafeArea,
+      child: Align(
+        alignment: onRight ? Alignment.centerRight : Alignment.centerLeft,
+        child: FractionalTranslation(
+          translation: Offset(onRight ? -1 : 1, -0.4),
+          child: child,
         ),
       ),
     );
