@@ -64,7 +64,7 @@ jobs:
               uses: actions/setup-java@v5
               with:
                   distribution: "zulu"
-                  java-version: "17"
+                  java-version: "21"
                   cache: "gradle"
                   cache-dependency-path: |
                       android/*.gradle*
@@ -81,6 +81,10 @@ jobs:
             - name: Apply Patch
               shell: pwsh
               run: lib/scripts/patch.ps1 android
+
+            - name: Test customized player controls
+              if: github.repository == 'FriedCoder-Awesome/PiliPlus'
+              run: flutter test --no-pub test/plugin/pl_player/player_side_controls_test.dart
 
             - name: Write key
               if: github.event_name == 'workflow_dispatch'
@@ -101,6 +105,25 @@ jobs:
             - name: Flutter Build Release Apk
               if: ${{ github.event_name == 'workflow_dispatch' }}
               run: flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json --no-pub
+
+            - name: Verify FriedCoder APK signing certificate
+              if: ${{ github.repository == 'FriedCoder-Awesome/PiliPlus' && github.event_name == 'workflow_dispatch' }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  expected="cd35aaa1137fe5e1bc39b1c7d2f0ba7ef74c0dddf9f589821bb2ffc893889451"
+                  sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK not set}}"
+                  signer="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+                  test -n "$signer"
+                  shopt -s nullglob
+                  files=(build/app/outputs/flutter-apk/app-*-release.apk)
+                  test "${#files[@]}" -ge 1
+                  for apk in "${files[@]}"; do
+                    "$signer" verify --print-certs "$apk" > "$RUNNER_TEMP/pili-cert.txt"
+                    actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/pili-cert.txt" | tr '[:upper:]' '[:lower:]')"
+                    test "$actual" = "$expected" || { echo "Signing certificate differs from existing FriedCoder APK"; exit 1; }
+                    echo "$(basename "$apk"): compatible signing certificate $actual"
+                  done
 
             - name: Flutter Build Dev Apk
               if: ${{ github.event_name == 'pull_request' }}

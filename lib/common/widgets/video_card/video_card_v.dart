@@ -40,18 +40,15 @@ class VideoCardV extends StatelessWidget {
       case 'av':
         var bvid = videoItem.bvid ?? IdUtils.av2bv(videoItem.aid!);
         var cid = videoItem.cid;
-        bool isVertical = false;
         Dimension? dimension;
         if (videoItem is RcmdVideoItemAppModel) {
-          if (videoItem.uri case final uri?) {
-            isVertical = uri.isVerticalFromUri;
-          }
+          dimension = videoItem.uri?.dimension;
         }
         if (cid == null) {
           if (await SearchHttp.ab2cWithDimension(aid: videoItem.aid, bvid: bvid)
               case final res?) {
             cid = res.cid;
-            dimension = res.dimension;
+            dimension ??= res.dimension;
           }
         }
         if (cid != null) {
@@ -61,7 +58,6 @@ class VideoCardV extends StatelessWidget {
             cid: cid,
             cover: videoItem.cover,
             title: videoItem.title,
-            isVertical: isVertical,
             dimension: dimension,
           );
         }
@@ -105,16 +101,17 @@ class VideoCardV extends StatelessWidget {
                   aspectRatio: coverAspectRatio,
                   child: LayoutBuilder(
                     builder: (context, boxConstraints) {
-                      double maxWidth = boxConstraints.maxWidth;
-                      double maxHeight = boxConstraints.maxHeight;
+                      final maxWidth = boxConstraints.maxWidth;
                       return Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          NetworkImgLayer(
-                            src: videoItem.cover,
-                            width: maxWidth,
-                            height: maxHeight,
-                            borderRadius: const .vertical(top: Style.feedCardCorner),
+                          Positioned.fill(
+                            child: NetworkImgLayer.adaptive(
+                              src: videoItem.cover,
+                              borderRadius: const .vertical(
+                                top: Style.feedCardCorner,
+                              ),
+                            ),
                           ),
                           Positioned(
                             left: 0,

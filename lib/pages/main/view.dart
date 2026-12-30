@@ -73,7 +73,7 @@ class _MainAppState extends PopScopeState<MainApp>
       }
     }
     if (!_mainController.useSideBar) {
-      _mainController.useBottomNav = MediaQuery.isPortraitOf(context);
+      _mainController.isPortrait = MediaQuery.isPortraitOf(context);
     }
   }
 
@@ -155,6 +155,12 @@ class _MainAppState extends PopScopeState<MainApp>
       if (_mainController.floatingNavBar) {
         bottomNav = Obx(
           () => FloatingNavigationBar(
+            indicatorColor: Colors.transparent,
+            overlayColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.pressed)
+                  ? Colors.transparent
+                  : null,
+            ),
             onDestinationSelected: _mainController.setIndex,
             selectedIndex: _mainController.selectedIndex.value,
             destinations: _mainController.navigationBars
@@ -171,6 +177,12 @@ class _MainAppState extends PopScopeState<MainApp>
       } else if (_mainController.enableMYBar) {
         bottomNav = Obx(
           () => NavigationBar(
+            indicatorColor: Colors.transparent,
+            overlayColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.pressed)
+                  ? Colors.transparent
+                  : null,
+            ),
             maintainBottomViewPadding: true,
             onDestinationSelected: _mainController.setIndex,
             selectedIndex: _mainController.selectedIndex.value,
@@ -213,6 +225,11 @@ class _MainAppState extends PopScopeState<MainApp>
         bottomNav = NavigationBarTheme(
           data: NavigationBarTheme.of(context).copyWith(
             indicatorColor: Colors.transparent,
+            overlayColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.pressed)
+                  ? Colors.transparent
+                  : null,
+            ),
             iconTheme: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.selected)
                   ? const IconThemeData(size: 24, color: BiliColors.pinkLight)
@@ -227,6 +244,16 @@ class _MainAppState extends PopScopeState<MainApp>
           child: bottomNav,
         );
       }
+
+      // Remove only the home bottom navigation's tap fill/splash.
+      bottomNav = Theme(
+        data: Theme.of(context).copyWith(
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+        ),
+        child: bottomNav,
+      );
 
       if (_mainController.hideBottomBar) {
         if (_mainController.barOffset case final barOffset?) {
