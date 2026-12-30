@@ -82,6 +82,14 @@ jobs:
               shell: pwsh
               run: lib/scripts/patch.ps1 android
 
+            - name: Install Linux host dependencies for player test
+              if: github.repository == 'FriedCoder-Awesome/PiliPlus'
+              shell: bash
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y --no-install-recommends libgtk-3-dev libx11-dev libxi-dev
+                  pkg-config --cflags --libs gtk+-3.0 x11 xi
+
             - name: Test customized player controls
               if: github.repository == 'FriedCoder-Awesome/PiliPlus'
               run: flutter test --no-pub test/plugin/pl_player/player_side_controls_test.dart
