@@ -96,13 +96,39 @@ jobs:
 
             - name: Write key
               if: github.event_name == 'workflow_dispatch'
+              shell: bash
+              env:
+                  SIGN_KEYSTORE_BASE64: ${{ secrets.SIGN_KEYSTORE_BASE64 }}
+                  KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+                  KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+                  KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
               run: |
-                  if [ ! -z "${{ secrets.SIGN_KEYSTORE_BASE64 }}" ]; then
-                    echo "${{ secrets.SIGN_KEYSTORE_BASE64 }}" | base64 --decode > android/app/key.jks
-                    echo storeFile='key.jks' >> android/key.properties
-                    echo storePassword='${{ secrets.KEYSTORE_PASSWORD }}' >> android/key.properties
-                    echo keyAlias='${{ secrets.KEY_ALIAS }}' >> android/key.properties
-                    echo keyPassword='${{ secrets.KEY_PASSWORD }}' >> android/key.properties
+                  set -euo pipefail
+                  if [[ -n "$SIGN_KEYSTORE_BASE64" ]]; then
+                    printf '%s' "$SIGN_KEYSTORE_BASE64" | base64 --decode > android/app/key.jks
+                    printf 'storeFile=key.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+                      "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+                  fi
+
+            - name: Verify FriedCoder configured public signing certificate
+              if: ${{ github.repository == 'FriedCoder-Awesome/PiliPlus' && github.event_name == 'workflow_dispatch' }}
+              shell: bash
+              env:
+                  KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+                  KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+                  KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+              run: |
+                  set -euo pipefail
+                  expected="cd35aaa1137fe5e1bc39b1c7d2f0ba7ef74c0dddf9f589821bb2ffc893889451"
+                  if [[ ! -s android/app/key.jks || ! -s android/key.properties || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+                    echo "Signing configuration is missing or incomplete; refusing debug-signed release"
+                    exit 1
+                  fi
+                  actual="$(keytool -exportcert -keystore android/app/key.jks -alias "$KEY_ALIAS" -storepass:env KEYSTORE_PASSWORD | sha256sum | cut -d ' ' -f 1)"
+                  echo "Configured public signing certificate SHA256: $actual"
+                  if [[ "$actual" != "$expected" ]]; then
+                    echo "Configured public signing certificate differs from existing FriedCoder APK; refusing build"
+                    exit 1
                   fi
 
             - name: Set and Extract version
@@ -127,9 +153,20 @@ jobs:
                   files=(build/app/outputs/flutter-apk/app-*-release.apk)
                   test "${#files[@]}" -ge 1
                   for apk in "${files[@]}"; do
-                    "$signer" verify --print-certs "$apk" > "$RUNNER_TEMP/pili-cert.txt"
-                    actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/pili-cert.txt" | tr '[:upper:]' '[:lower:]')"
-                    test "$actual" = "$expected" || { echo "Signing certificate differs from existing FriedCoder APK"; exit 1; }
+                    if ! "$signer" verify --print-certs "$apk" > "$RUNNER_TEMP/pili-cert.txt"; then
+                      echo "$(basename "$apk"): cryptographic APK signature verification failed"
+                      exit 1
+                    fi
+                    actual="$(awk '/^[[:space:]]*Signer #[0-9]+ certificate SHA-256 digest:/ { sub(/^[^:]*:[[:space:]]*/, ""); gsub(/[[:space:]:]/, ""); print tolower($0) }' "$RUNNER_TEMP/pili-cert.txt")"
+                    if [[ ! "$actual" =~ ^[0-9a-f]{64}$ ]]; then
+                      echo "$(basename "$apk"): expected one SHA256 signer fingerprint from apksigner; refusing release"
+                      exit 1
+                    fi
+                    echo "$(basename "$apk"): public signing certificate SHA256: $actual"
+                    if [[ "$actual" != "$expected" ]]; then
+                      echo "Signing certificate differs from existing FriedCoder APK"
+                      exit 1
+                    fi
                     echo "$(basename "$apk"): compatible signing certificate $actual"
                   done
 
