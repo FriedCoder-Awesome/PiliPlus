@@ -148,26 +148,18 @@ jobs:
                   expected="cd35aaa1137fe5e1bc39b1c7d2f0ba7ef74c0dddf9f589821bb2ffc893889451"
                   sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK not set}}"
                   signer="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-                  test -n "$signer"
+                  apksig_jar="${signer%/*}/lib/apksigner.jar"
+                  if [[ ! -s "$apksig_jar" ]] || ! unzip -Z1 "$apksig_jar" | grep -x 'com/android/apksig/ApkVerifier.class' > /dev/null; then
+                    # Exact, independently tested Google-published verifier; not a weaker fallback.
+                    apksig_jar="$RUNNER_TEMP/apksig-9.3.1.jar"
+                    curl -fsSL --retry 2 https://dl.google.com/dl/android/maven2/com/android/tools/build/apksig/9.3.1/apksig-9.3.1.jar -o "$apksig_jar"
+                    printf '%s  %s\n' '562cd0a88890960d2ece48e116c61f12872222f1dcc306890799382bc019b201' "$apksig_jar" | sha256sum --check
+                  fi
                   shopt -s nullglob
                   files=(build/app/outputs/flutter-apk/app-*-release.apk)
                   test "${#files[@]}" -ge 1
                   for apk in "${files[@]}"; do
-                    if ! "$signer" verify --print-certs "$apk" > "$RUNNER_TEMP/pili-cert.txt"; then
-                      echo "$(basename "$apk"): cryptographic APK signature verification failed"
-                      exit 1
-                    fi
-                    actual="$(awk '/^[[:space:]]*Signer #[0-9]+ certificate SHA-256 digest:/ { sub(/^[^:]*:[[:space:]]*/, ""); gsub(/[[:space:]:]/, ""); print tolower($0) }' "$RUNNER_TEMP/pili-cert.txt")"
-                    if [[ ! "$actual" =~ ^[0-9a-f]{64}$ ]]; then
-                      echo "$(basename "$apk"): expected one SHA256 signer fingerprint from apksigner; refusing release"
-                      exit 1
-                    fi
-                    echo "$(basename "$apk"): public signing certificate SHA256: $actual"
-                    if [[ "$actual" != "$expected" ]]; then
-                      echo "Signing certificate differs from existing FriedCoder APK"
-                      exit 1
-                    fi
-                    echo "$(basename "$apk"): compatible signing certificate $actual"
+                    java --class-path "$apksig_jar" lib/scripts/VerifyFriedCoderApk.java "$apk" "$expected"
                   done
 
             - name: Flutter Build Dev Apk
